@@ -1,0 +1,4 @@
+project_id = "thrlbhmbzukmldrimrjd"
+
+[functions.multi-agent-search]
+verify_jwt = false
