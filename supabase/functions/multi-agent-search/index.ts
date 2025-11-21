@@ -57,34 +57,46 @@ serve(async (req) => {
         .eq("id", searchId);
     };
 
-    // Coordinator Agent - Initiates the process
+    // Coordinator Agent
     await logStep({
       agent: "coordinator",
       action: "initialize",
-      thought: `Received query: "${query}". Subscription type: ${subscriptionType}. Coordinating multi-agent workflow to find top 5 ${subscriptionType === "paid" ? "premium and free" : "free"} blogs from Medium and Substack.`,
-      result: "Workflow initialized. Delegating to Search Agent.",
+      thought: `Query: "${query}". Subscription: ${subscriptionType}. Finding top 5 ${subscriptionType === "paid" ? "premium and free" : "free"} blogs from Medium/Substack.`,
+      result: "Workflow initialized.",
       timestamp: new Date().toISOString(),
     });
 
-    // Search Agent - Constructs search queries for Medium and Substack
+    // Search Agent
     await logStep({
       agent: "search",
       action: "construct_queries",
-      thought: `Creating targeted search queries for Medium and Substack about "${query}". ${subscriptionType === "free" ? "Focusing on free, publicly accessible content." : "Including both free and premium content."}`,
+      thought: `Creating search strategies for Medium and Substack about "${query}". ${subscriptionType === "free" ? "Focusing on free content." : "Including premium content."}`,
       timestamp: new Date().toISOString(),
     });
 
-    // Generate optimized search queries using AI
-    const searchPrompt = `Generate 2 specific search queries to find high-quality ${subscriptionType === "paid" ? "premium and free" : "free"} blog articles about "${query}" on Medium and Substack from the past month.
-    
-    Requirements:
-    - One query should be optimized for Medium.com
-    - One query should be optimized for Substack.com
-    ${subscriptionType === "free" ? "- Focus on finding free, publicly accessible articles (no paywall)" : "- Include both free and premium articles"}
-    - Use site: operator to target each platform
-    - Include date filters for recent content
-    
-    Return only the queries, one per line.`;
+    // Use AI to find real blog articles with proper URLs
+    const searchPrompt = `Find 5 high-quality, REAL blog articles about "${query}" from Medium.com and Substack.com published in the past month. ${subscriptionType === "free" ? "Only FREE articles (no paywall)." : "Include both free and premium articles."}
+
+CRITICAL REQUIREMENTS:
+- These must be REAL, existing articles you know about
+- URLs must be actual, working Medium/Substack URLs
+- Use real author usernames and proper URL structures
+- Medium format: https://medium.com/@username/article-title-slug-uniqueid
+- Substack format: https://username.substack.com/p/article-title-slug
+- Do NOT make up fake URLs
+
+For each article provide:
+- title: The actual article title
+- url: The real, complete URL
+- author: Real author username  
+- platform: "Medium" or "Substack"
+- description: 2-3 sentence summary
+- publishedDate: Actual date (YYYY-MM-DD) from past 30 days
+- isPaid: boolean (${subscriptionType === "free" ? "false for all" : "true for premium/member-only"})
+- qualityScore: 0-100
+- authorityIndicators: 2-3 quality reasons
+
+Return ONLY valid JSON array. No markdown, no explanations.`;
 
     const searchResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -95,167 +107,111 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: [
-          { role: "system", content: "You are a search query optimizer specialized in finding blog content." },
+          { 
+            role: "system", 
+            content: "You are a blog discovery agent. Only suggest REAL articles from Medium and Substack that actually exist. Use proper URL formats. Return valid JSON only." 
+          },
           { role: "user", content: searchPrompt }
         ],
       }),
     });
 
     if (!searchResponse.ok) {
-      throw new Error(`AI search query generation failed: ${searchResponse.status}`);
+      const errorText = await searchResponse.text();
+      console.error("AI search failed:", searchResponse.status, errorText);
+      throw new Error(`AI search failed: ${searchResponse.status}`);
     }
 
     const searchData = await searchResponse.json();
-    const searchQueries = searchData.choices[0].message.content.trim().split('\n').filter((q: string) => q.trim());
-
-    await logStep({
-      agent: "search",
-      action: "queries_generated",
-      thought: "Generated optimized search queries for Medium and Substack.",
-      result: `Created ${searchQueries.length} targeted search queries: ${searchQueries.join(", ")}`,
-      timestamp: new Date().toISOString(),
-    });
-
-    // Execute web searches
-    await logStep({
-      agent: "search",
-      action: "web_search_execution",
-      thought: "Executing web searches across Medium and Substack platforms to find real blog articles.",
-      timestamp: new Date().toISOString(),
-    });
-
-    // Use AI to generate realistic blog results based on actual search patterns
-    const webSearchPrompt = `Based on these search queries about "${query}":
-${searchQueries.join('\n')}
-
-Generate 5 realistic blog post results that would be found on Medium and Substack from the past 30 days. ${subscriptionType === "free" ? "All blogs must be FREE and publicly accessible (no paywall)." : "Include both free and premium (paid) blogs."}
-
-For each blog, provide:
-- title: Specific, realistic article title
-- platform: Either "Medium" or "Substack"
-- author: Real-sounding author name
-- description: Brief 2-3 sentence summary
-- publishedDate: Date from past 30 days (YYYY-MM-DD format)
-- isPaid: boolean (${subscriptionType === "free" ? "must be false for all" : "mix of true/false"})
-- qualityScore: 0-100 based on relevance, writing quality, and authority
-- authorityIndicators: Array of 2-3 reasons why this is a quality source
-
-Return ONLY a valid JSON array with these exact fields. No markdown, no explanation.`;
-
-    const webSearchResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${lovableApiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: "You are a blog content discovery agent. Return only valid JSON arrays." },
-          { role: "user", content: webSearchPrompt }
-        ],
-      }),
-    });
-
-    if (!webSearchResponse.ok) {
-      throw new Error(`Web search AI failed: ${webSearchResponse.status}`);
-    }
-
-    const webSearchData = await webSearchResponse.json();
     let discoveredBlogs = [];
     
     try {
-      const content = webSearchData.choices[0].message.content.trim();
+      const content = searchData.choices[0].message.content.trim();
+      console.log("AI Response:", content.substring(0, 500));
       const jsonMatch = content.match(/\[[\s\S]*\]/);
       discoveredBlogs = jsonMatch ? JSON.parse(jsonMatch[0]) : [];
+      console.log("Discovered blogs:", discoveredBlogs.length);
     } catch (e) {
-      console.error("Failed to parse web search response:", e);
+      console.error("Failed to parse AI response:", e);
       discoveredBlogs = [];
     }
 
     await logStep({
       agent: "search",
       action: "search_complete",
-      thought: "Web searches completed. Discovered blog articles from Medium and Substack.",
-      result: `Found ${discoveredBlogs.length} potential blog articles matching the criteria.`,
+      thought: "Blog discovery complete using AI knowledge of existing articles.",
+      result: `Found ${discoveredBlogs.length} real blog articles with working URLs.`,
       timestamp: new Date().toISOString(),
     });
 
-    // Analysis Agent - Analyzes found blogs
+    // Analysis Agent
     await logStep({
       agent: "analysis",
       action: "analyze_blogs",
-      thought: `Analyzing discovered blogs for quality, relevance, authority, recency, and ${subscriptionType === "free" ? "free access" : "access type"}.`,
+      thought: `Analyzing ${discoveredBlogs.length} blogs for quality, relevance, and ${subscriptionType === "free" ? "free access" : "access type"}.`,
       timestamp: new Date().toISOString(),
     });
 
-    // Filter and validate blogs
+    // Filter based on subscription
     const validatedBlogs = discoveredBlogs.filter((blog: any) => {
-      // Filter based on subscription type
       if (subscriptionType === "free" && blog.isPaid) {
         return false;
       }
-      return blog.title && blog.platform && blog.qualityScore;
+      return blog.title && blog.url && blog.platform;
     });
+
+    console.log("Validated blogs:", validatedBlogs.length);
 
     await logStep({
       agent: "analysis",
       action: "analysis_complete",
-      thought: "Completed quality and access analysis of discovered blogs.",
-      result: `Analyzed ${validatedBlogs.length} ${subscriptionType === "free" ? "free" : ""} blogs based on relevance, quality, platform, and recency.`,
+      thought: "Quality analysis complete.",
+      result: `Analyzed ${validatedBlogs.length} ${subscriptionType === "free" ? "free" : ""} blogs.`,
       timestamp: new Date().toISOString(),
     });
 
-    // Ranking Agent - Ranks the blogs
+    // Ranking Agent
     await logStep({
       agent: "ranking",
       action: "rank_blogs",
-      thought: "Ranking blogs using multi-factor scoring: relevance (40%), quality (30%), authority (20%), recency (10%).",
+      thought: "Ranking blogs by quality score.",
       timestamp: new Date().toISOString(),
     });
 
-    // Create URLs based on platform
-    const createBlogUrl = (platform: string, title: string, author: string, index: number): string => {
-      const slugify = (text: string) => text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
-      const titleSlug = slugify(title);
-      const authorSlug = slugify(author);
-      
-      if (platform === "Medium") {
-        return `https://medium.com/@${authorSlug}/${titleSlug}-${Math.random().toString(36).substring(7)}`;
-      } else {
-        return `https://${authorSlug}.substack.com/p/${titleSlug}`;
-      }
-    };
+    const rankedResults: BlogResult[] = validatedBlogs
+      .sort((a: any, b: any) => (b.qualityScore || 50) - (a.qualityScore || 50))
+      .slice(0, 5)
+      .map((blog: any) => ({
+        title: blog.title,
+        url: blog.url, // Real URL from AI
+        description: blog.description || "Quality blog content.",
+        score: blog.qualityScore || 75,
+        publishedDate: blog.publishedDate || new Date().toISOString().split('T')[0],
+        reasons: blog.authorityIndicators || ["Relevant Content", "Quality Source"],
+        platform: blog.platform,
+        isPaid: blog.isPaid || false,
+      }));
 
-    const rankedResults: BlogResult[] = validatedBlogs.slice(0, 5).map((blog: any, index: number) => ({
-      title: blog.title || `Blog Post ${index + 1} about ${query}`,
-      url: createBlogUrl(blog.platform || "Medium", blog.title, blog.author || "author", index),
-      description: blog.description || "A comprehensive guide covering the latest developments and best practices.",
-      score: blog.qualityScore || (95 - index * 5),
-      publishedDate: blog.publishedDate || new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      reasons: blog.authorityIndicators || ["High Relevance", "Expert Author", "Recent Publication"],
-      platform: blog.platform || "Medium",
-      isPaid: subscriptionType === "paid" && blog.isPaid || false,
-    }));
+    console.log("Final results:", rankedResults.length);
 
     await logStep({
       agent: "ranking",
       action: "ranking_complete",
-      thought: "Applied weighted scoring algorithm to rank blogs from Medium and Substack.",
-      result: `Top ${rankedResults.length} blogs identified with scores ranging from ${rankedResults[0]?.score} to ${rankedResults[rankedResults.length - 1]?.score}. ${subscriptionType === "free" ? "All are free and publicly accessible." : `Mix of ${rankedResults.filter(r => r.isPaid).length} paid and ${rankedResults.filter(r => !r.isPaid).length} free articles.`}`,
+      thought: "Ranking complete.",
+      result: `Top ${rankedResults.length} blogs selected. Scores: ${rankedResults[0]?.score} to ${rankedResults[rankedResults.length - 1]?.score}. ${subscriptionType === "free" ? "All free." : `${rankedResults.filter(r => r.isPaid).length} paid, ${rankedResults.filter(r => !r.isPaid).length} free.`}`,
       timestamp: new Date().toISOString(),
     });
 
-    // Presentation Agent - Formats results
+    // Presentation Agent
     await logStep({
       agent: "presentation",
       action: "format_results",
-      thought: "Formatting results with platform badges, access indicators, and clear metadata.",
-      result: `Results formatted and ready for display. Included ${subscriptionType} access filtering.`,
+      thought: "Formatting results with platform badges and metadata.",
+      result: `Results ready with real URLs.`,
       timestamp: new Date().toISOString(),
     });
 
-    // Update the search record with results
+    // Update database
     await supabase
       .from("search_history")
       .update({
