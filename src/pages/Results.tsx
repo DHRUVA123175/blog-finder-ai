@@ -3,7 +3,8 @@ import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, ExternalLink, Calendar, TrendingUp, Award, ArrowLeft } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, ExternalLink, Calendar, TrendingUp, Award, ArrowLeft, Lock } from "lucide-react";
 import { toast } from "sonner";
 
 interface BlogResult {
@@ -13,6 +14,8 @@ interface BlogResult {
   score: number;
   publishedDate: string;
   reasons: string[];
+  platform: string;
+  isPaid: boolean;
 }
 
 const Results = () => {
@@ -113,6 +116,17 @@ const Results = () => {
                 
                 <div className="flex-1 space-y-3">
                   <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <Badge variant={result.platform === "Medium" ? "default" : "secondary"}>
+                        {result.platform}
+                      </Badge>
+                      {result.isPaid && (
+                        <Badge variant="outline" className="gap-1">
+                          <Lock className="w-3 h-3" />
+                          Premium
+                        </Badge>
+                      )}
+                    </div>
                     <h3 className="text-xl font-semibold mb-1 hover:text-primary transition-smooth">
                       <a href={result.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
                         {result.title}
