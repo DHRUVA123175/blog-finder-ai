@@ -94,7 +94,7 @@ const BLOG_CATALOG: BlogResult[] = [
     publishedDate: "2024-11-25",
     reasons: ["Focus on agentic AI", "Based on conference keynote"],
     platform: "Substack",
-    isPaid: true,
+    isPaid: false,
   },
   {
     title: "AI Growth 'Astounds' As 88% Of Firms Adopt GenAI",
@@ -114,7 +114,7 @@ const BLOG_CATALOG: BlogResult[] = [
     publishedDate: "2025-01-30",
     reasons: ["Macro trends", "Ethics and impact"],
     platform: "Substack",
-    isPaid: true,
+    isPaid: false,
   },
   {
     title: "Generational – Deeply researched analysis of the business and technology of AI",
@@ -124,7 +124,7 @@ const BLOG_CATALOG: BlogResult[] = [
     publishedDate: "2024-06-01",
     reasons: ["Deep analysis", "Regular coverage of AI"],
     platform: "Substack",
-    isPaid: true,
+    isPaid: false,
   },
 ];
 
