@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ExternalLink, Calendar, TrendingUp, Award, ArrowLeft, Lock } from "lucide-react";
+import { Loader2, ExternalLink, Calendar, TrendingUp, Award, ArrowLeft, Lock, Bookmark, BookmarkCheck } from "lucide-react";
 import { toast } from "sonner";
 
 interface BlogResult {
@@ -20,9 +21,12 @@ interface BlogResult {
 
 const Results = () => {
   const { id } = useParams();
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BlogResult[]>([]);
+  const [bookmarkedUrls, setBookmarkedUrls] = useState<Set<string>>(new Set());
+  const [savingBookmark, setSavingBookmark] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchResults = async () => {
@@ -68,6 +72,110 @@ const Results = () => {
 
     fetchResults();
   }, [id]);
+
+  useEffect(() => {
+    const fetchBookmarks = async () => {
+      if (!user) return;
+      
+      const { data } = await supabase
+        .from('bookmarks')
+        .select('blog_url');
+      
+      if (data) {
+        setBookmarkedUrls(new Set(data.map(b => b.blog_url)));
+      }
+    };
+
+    fetchBookmarks();
+  }, [user]);
+
+  const handleBookmark = async (result: BlogResult) => {
+    if (!user) {
+      toast.error('Please sign in to save bookmarks');
+      return;
+    }
+
+    setSavingBookmark(result.url);
+
+    try {
+      const isBookmarked = bookmarkedUrls.has(result.url);
+
+      if (isBookmarked) {
+        const { error } = await supabase
+          .from('bookmarks')
+          .delete()
+          .eq('blog_url', result.url)
+          .eq('user_id', user.id);
+
+        if (error) throw error;
+        
+        setBookmarkedUrls(prev => {
+          const next = new Set(prev);
+          next.delete(result.url);
+          return next;
+        });
+        
+        toast.success('Bookmark removed');
+      } else {
+        // Insert the bookmark
+        const { data: insertedBookmark, error: insertError } = await supabase
+          .from('bookmarks')
+          .insert({
+            user_id: user.id,
+            blog_title: result.title,
+            blog_url: result.url,
+            blog_description: result.description,
+            score: result.score,
+            platform: result.platform,
+            published_date: result.publishedDate,
+            reasons: result.reasons,
+            is_paid: result.isPaid,
+          })
+          .select()
+          .single();
+
+        if (insertError) throw insertError;
+        
+        setBookmarkedUrls(prev => new Set(prev).add(result.url));
+        toast.success('Bookmark saved! Analyzing with AI...');
+
+        // Trigger AI analysis in the background
+        setTimeout(async () => {
+          try {
+            const { data: analysisData, error: analysisError } = await supabase.functions.invoke('analyze-blog-content', {
+              body: {
+                title: result.title,
+                description: result.description,
+                url: result.url
+              }
+            });
+
+            if (!analysisError && analysisData.success) {
+              const { analysis } = analysisData;
+              
+              await supabase
+                .from('bookmarks')
+                .update({
+                  ai_summary: analysis.summary,
+                  ai_topics: analysis.topics,
+                  ai_sentiment: analysis.sentiment
+                })
+                .eq('id', insertedBookmark.id);
+              
+              toast.success('AI analysis complete!');
+            }
+          } catch (analysisError) {
+            console.error('AI analysis failed:', analysisError);
+          }
+        }, 0);
+      }
+    } catch (error) {
+      console.error('Error saving bookmark:', error);
+      toast.error('Failed to save bookmark');
+    } finally {
+      setSavingBookmark(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -154,6 +262,21 @@ const Results = () => {
                       </span>
                     ))}
                   </div>
+                </div>
+
+                <div className="flex-shrink-0">
+                  <Button
+                    variant={bookmarkedUrls.has(result.url) ? "default" : "outline"}
+                    size="icon"
+                    onClick={() => handleBookmark(result)}
+                    disabled={savingBookmark === result.url}
+                  >
+                    {bookmarkedUrls.has(result.url) ? (
+                      <BookmarkCheck className="w-4 h-4" />
+                    ) : (
+                      <Bookmark className="w-4 h-4" />
+                    )}
+                  </Button>
                 </div>
               </div>
             </Card>

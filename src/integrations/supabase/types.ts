@@ -14,6 +14,81 @@ export type Database = {
   }
   public: {
     Tables: {
+      bookmarks: {
+        Row: {
+          ai_sentiment: string | null
+          ai_summary: string | null
+          ai_topics: Json | null
+          blog_description: string | null
+          blog_title: string
+          blog_url: string
+          created_at: string
+          id: string
+          is_paid: boolean | null
+          platform: string | null
+          published_date: string | null
+          reasons: Json | null
+          score: number | null
+          user_id: string
+        }
+        Insert: {
+          ai_sentiment?: string | null
+          ai_summary?: string | null
+          ai_topics?: Json | null
+          blog_description?: string | null
+          blog_title: string
+          blog_url: string
+          created_at?: string
+          id?: string
+          is_paid?: boolean | null
+          platform?: string | null
+          published_date?: string | null
+          reasons?: Json | null
+          score?: number | null
+          user_id: string
+        }
+        Update: {
+          ai_sentiment?: string | null
+          ai_summary?: string | null
+          ai_topics?: Json | null
+          blog_description?: string | null
+          blog_title?: string
+          blog_url?: string
+          created_at?: string
+          id?: string
+          is_paid?: boolean | null
+          platform?: string | null
+          published_date?: string | null
+          reasons?: Json | null
+          score?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       search_history: {
         Row: {
           agent_reasoning: Json | null
