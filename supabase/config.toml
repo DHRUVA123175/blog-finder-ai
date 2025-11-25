@@ -2,3 +2,6 @@ project_id = "thrlbhmbzukmldrimrjd"
 
 [functions.multi-agent-search]
 verify_jwt = false
+
+[functions.analyze-blog-content]
+verify_jwt = false

@@ -1,8 +1,11 @@
 import { Link } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Brain, Zap, Users, Target, ArrowRight } from "lucide-react";
+import { Brain, Zap, Users, Target, ArrowRight, Bookmark, Sparkles } from "lucide-react";
 
 const Home = () => {
+  const { user } = useAuth();
+  
   const features = [
     {
       icon: Brain,
@@ -10,14 +13,14 @@ const Home = () => {
       description: "Specialized AI agents work together to analyze, rank, and present the best blogs for your query."
     },
     {
-      icon: Zap,
-      title: "ReAct Reasoning",
-      description: "Watch our agents think, reason, and self-correct in real-time using advanced ReAct methodology."
+      icon: Sparkles,
+      title: "AI Content Analysis",
+      description: "Get AI-powered summaries, key topics, and sentiment analysis for every blog post you save."
     },
     {
-      icon: Users,
-      title: "Collaborative Workflow",
-      description: "Search, Analysis, Ranking, and Presentation agents collaborate seamlessly for optimal results."
+      icon: Bookmark,
+      title: "Personal Library",
+      description: "Save your favorite blogs and build a curated reading list with smart AI insights."
     },
     {
       icon: Target,
@@ -45,7 +48,7 @@ const Home = () => {
         
         <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
           Powered by a sophisticated multi-agent system that searches, analyzes, and ranks
-          the top 5 blogs from the past month based on your query.
+          the top blogs. Save your favorites and get AI-powered insights instantly.
         </p>
         
         <div className="flex gap-4 justify-center pt-4">
@@ -54,11 +57,20 @@ const Home = () => {
               Start Searching <ArrowRight className="ml-2 w-4 h-4" />
             </Button>
           </Link>
-          <Link to="/agent-activity">
-            <Button size="lg" variant="outline">
-              Watch Agents Work
-            </Button>
-          </Link>
+          {user ? (
+            <Link to="/bookmarks">
+              <Button size="lg" variant="outline">
+                <Bookmark className="mr-2 w-4 h-4" />
+                My Bookmarks
+              </Button>
+            </Link>
+          ) : (
+            <Link to="/auth">
+              <Button size="lg" variant="outline">
+                Sign In to Save
+              </Button>
+            </Link>
+          )}
         </div>
       </section>
 

@@ -1,9 +1,19 @@
 import { Link, useLocation } from "react-router-dom";
-import { Brain, Search, History, Activity } from "lucide-react";
+import { Brain, Search, History, Activity, Bookmark, LogOut, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
+  const { user, signOut } = useAuth();
 
   const navItems = [
     { to: "/", icon: Brain, label: "Home" },
@@ -26,22 +36,51 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
               </span>
             </Link>
             
-            <div className="flex gap-1">
-              {navItems.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={cn(
-                    "flex items-center gap-2 px-4 py-2 rounded-lg transition-smooth",
-                    location.pathname === item.to
-                      ? "bg-primary text-primary-foreground shadow-glow"
-                      : "hover:bg-muted"
-                  )}
-                >
-                  <item.icon className="w-4 h-4" />
-                  <span className="hidden sm:inline">{item.label}</span>
-                </Link>
-              ))}
+            <div className="flex items-center gap-2">
+              <div className="flex gap-1">
+                {navItems.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={cn(
+                      "flex items-center gap-2 px-4 py-2 rounded-lg transition-smooth",
+                      location.pathname === item.to
+                        ? "bg-primary text-primary-foreground shadow-glow"
+                        : "hover:bg-muted"
+                    )}
+                  >
+                    <item.icon className="w-4 h-4" />
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+
+              {user ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="rounded-full">
+                      <User className="w-5 h-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild>
+                      <Link to="/bookmarks" className="flex items-center gap-2 cursor-pointer">
+                        <Bookmark className="w-4 h-4" />
+                        My Bookmarks
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={signOut} className="cursor-pointer">
+                      <LogOut className="w-4 h-4 mr-2" />
+                      Sign Out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button asChild variant="default" size="sm">
+                  <Link to="/auth">Sign In</Link>
+                </Button>
+              )}
             </div>
           </div>
         </div>

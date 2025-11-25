@@ -9,6 +9,8 @@ import Search from "./pages/Search";
 import Results from "./pages/Results";
 import AgentActivity from "./pages/AgentActivity";
 import History from "./pages/History";
+import Auth from "./pages/Auth";
+import Bookmarks from "./pages/Bookmarks";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -26,6 +28,8 @@ const App = () => (
             <Route path="/results/:id" element={<Results />} />
             <Route path="/agent-activity/:id?" element={<AgentActivity />} />
             <Route path="/history" element={<History />} />
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/bookmarks" element={<Bookmarks />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
