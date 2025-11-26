@@ -8,8 +8,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Search = () => {
+  const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [subscriptionType, setSubscriptionType] = useState<"free" | "paid">("free");
   const [isSearching, setIsSearching] = useState(false);
@@ -23,6 +25,12 @@ const Search = () => {
       return;
     }
 
+    if (!user) {
+      toast.error("Please sign in to perform searches");
+      navigate("/auth");
+      return;
+    }
+
     setIsSearching(true);
     
     try {
@@ -32,7 +40,8 @@ const Search = () => {
         .insert({
           query: query.trim(),
           subscription_type: subscriptionType,
-          status: "processing"
+          status: "processing",
+          user_id: user.id
         })
         .select()
         .single();

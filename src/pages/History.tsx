@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Search, Calendar, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface SearchRecord {
   id: string;
@@ -16,33 +17,43 @@ interface SearchRecord {
 }
 
 const History = () => {
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [searches, setSearches] = useState<SearchRecord[]>([]);
 
   useEffect(() => {
-    const fetchHistory = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("search_history")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(20);
+    if (!authLoading && !user) {
+      navigate("/auth");
+      return;
+    }
 
-        if (error) throw error;
+    if (user) {
+      const fetchHistory = async () => {
+        try {
+          const { data, error } = await supabase
+            .from("search_history")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(20);
 
-        setSearches(data || []);
-      } catch (error) {
-        console.error("Error fetching history:", error);
-        toast.error("Failed to load search history");
-      } finally {
-        setLoading(false);
-      }
-    };
+          if (error) throw error;
 
-    fetchHistory();
-  }, []);
+          setSearches(data || []);
+        } catch (error) {
+          console.error("Error fetching history:", error);
+          toast.error("Failed to load search history");
+        } finally {
+          setLoading(false);
+        }
+      };
 
-  if (loading) {
+      fetchHistory();
+    }
+  }, [user, authLoading, navigate]);
+
+  if (authLoading || loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 space-y-4">
         <Loader2 className="w-12 h-12 animate-spin text-primary" />
