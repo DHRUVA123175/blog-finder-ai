@@ -99,6 +99,7 @@ export type Database = {
           status: string
           subscription_type: string
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           agent_reasoning?: Json | null
@@ -109,6 +110,7 @@ export type Database = {
           status?: string
           subscription_type?: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           agent_reasoning?: Json | null
@@ -119,6 +121,7 @@ export type Database = {
           status?: string
           subscription_type?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
