@@ -214,10 +214,10 @@ const Results = () => {
       ) : (
         <div className="space-y-4">
           {results.map((result, index) => (
-            <Card key={index} className="p-6 hover:shadow-glow transition-smooth">
+            <Card key={index} className="p-6 gradient-card border-primary/20 hover:shadow-glow hover:scale-[1.02] transition-all duration-300 animate-slide-up" style={{ animationDelay: `${index * 0.1}s` }}>
               <div className="flex gap-4">
                 <div className="flex-shrink-0">
-                  <div className="w-12 h-12 rounded-lg gradient-primary flex items-center justify-center text-white font-bold text-xl shadow-glow">
+                  <div className="w-12 h-12 rounded-lg bg-gradient-accent flex items-center justify-center text-white font-bold text-xl shadow-glow-accent hover:rotate-12 transition-all duration-300">
                     {index + 1}
                   </div>
                 </div>
@@ -257,7 +257,7 @@ const Results = () => {
 
                   <div className="flex flex-wrap gap-2">
                     {result.reasons.map((reason, idx) => (
-                      <span key={idx} className="px-3 py-1 rounded-full bg-primary/10 text-primary text-sm border border-primary/20">
+                      <span key={idx} className="px-3 py-1 rounded-full bg-gradient-primary text-white text-sm shadow-glow hover:scale-110 transition-all duration-300">
                         {reason}
                       </span>
                     ))}
