@@ -66,30 +66,30 @@ const Search = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8">
+    <div className="max-w-3xl mx-auto space-y-8 animate-slide-up">
       <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold gradient-text">Search Medium & Substack Blogs</h1>
+        <h1 className="text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent animate-float">Search Medium & Substack Blogs</h1>
         <p className="text-lg text-muted-foreground">
           Our multi-agent system will find and rank the top 5 blogs from the past month
         </p>
       </div>
 
-      <Card className="p-8 backdrop-blur-sm bg-card/50 border-primary/20 shadow-elegant">
+      <Card className="p-8 gradient-card border-primary/30 shadow-elegant hover:shadow-glow transition-all duration-300">
         <form onSubmit={handleSearch} className="space-y-6">
           <div className="space-y-4">
             <Label className="text-lg font-semibold">Subscription Access</Label>
             <RadioGroup value={subscriptionType} onValueChange={(value) => setSubscriptionType(value as "free" | "paid")}>
-              <div className="flex items-center space-x-2 p-4 rounded-lg border border-border/50 hover:border-primary/50 transition-smooth cursor-pointer">
+              <div className="flex items-center space-x-2 p-4 rounded-lg border border-border/50 hover:border-primary hover:shadow-glow transition-all duration-300 cursor-pointer hover:scale-105">
                 <RadioGroupItem value="free" id="free" />
                 <Label htmlFor="free" className="cursor-pointer flex-1">
-                  <div className="font-semibold">Free Access</div>
+                  <div className="font-semibold bg-gradient-primary bg-clip-text text-transparent">Free Access</div>
                   <div className="text-sm text-muted-foreground">Get free and publicly accessible blogs only</div>
                 </Label>
               </div>
-              <div className="flex items-center space-x-2 p-4 rounded-lg border border-border/50 hover:border-primary/50 transition-smooth cursor-pointer">
+              <div className="flex items-center space-x-2 p-4 rounded-lg border border-border/50 hover:border-secondary hover:shadow-glow-secondary transition-all duration-300 cursor-pointer hover:scale-105">
                 <RadioGroupItem value="paid" id="paid" />
                 <Label htmlFor="paid" className="cursor-pointer flex-1">
-                  <div className="font-semibold">Paid Subscription</div>
+                  <div className="font-semibold bg-gradient-secondary bg-clip-text text-transparent">Paid Subscription</div>
                   <div className="text-sm text-muted-foreground">Access all premium and free blogs (requires Medium/Substack subscription)</div>
                 </Label>
               </div>
@@ -111,7 +111,7 @@ const Search = () => {
           <Button
             type="submit"
             size="lg"
-            className="w-full gradient-primary text-white shadow-glow hover:opacity-90 transition-smooth h-14 text-lg"
+            className="w-full bg-gradient-primary text-white shadow-glow hover:shadow-glow-accent hover:scale-105 transition-all duration-300 h-14 text-lg"
             disabled={isSearching}
           >
             {isSearching ? (
@@ -121,7 +121,7 @@ const Search = () => {
               </>
             ) : (
               <>
-                <Sparkles className="mr-2 w-5 h-5" />
+                <Sparkles className="mr-2 w-5 h-5 animate-pulse-glow" />
                 Start Multi-Agent Search
               </>
             )}
@@ -130,13 +130,14 @@ const Search = () => {
       </Card>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-8">
-        {["React", "AI & ML", "Web Dev", "DevOps", "TypeScript", "Cloud", "Security", "Design"].map((tag) => (
+        {["React", "AI & ML", "Web Dev", "DevOps", "TypeScript", "Cloud", "Security", "Design"].map((tag, index) => (
           <Button
             key={tag}
             variant="outline"
             onClick={() => setQuery(tag)}
             disabled={isSearching}
-            className="hover:border-primary hover:text-primary transition-smooth"
+            className="hover:border-primary hover:text-primary hover:bg-gradient-primary hover:bg-opacity-10 hover:scale-110 transition-all duration-300 animate-slide-up"
+            style={{ animationDelay: `${index * 0.05}s` }}
           >
             {tag}
           </Button>
