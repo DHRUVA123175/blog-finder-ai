@@ -31,7 +31,7 @@ const Home = () => {
           <span className="text-sm font-medium">Production-Grade Multi-Agent System</span>
         </div>
         
-        <h1 className="text-5xl md:text-6xl font-bold leading-tight animate-float">
+        <h1 className="text-5xl md:text-6xl font-bold leading-tight animate-float text-primary">
           Discover Top Blogs with
           <br />
           <span className="bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text animate-shimmer text-secondary bg-destructive">
