@@ -31,6 +31,23 @@ const Search = () => {
       return;
     }
 
+    // Content moderation check
+    const harmfulKeywords = [
+      'porn', 'sex', 'xxx', 'terrorism', 'terrorist', 'violence', 'violent', 
+      'hate', 'racist', 'bomb', 'weapon', 'drug', 'illegal', 'explicit',
+      'abuse', 'assault', 'murder', 'kill', 'suicide', 'self-harm'
+    ];
+    
+    const queryLower = query.toLowerCase();
+    const containsHarmful = harmfulKeywords.some(keyword => 
+      queryLower.includes(keyword)
+    );
+
+    if (containsHarmful) {
+      toast.error("Your search contains inappropriate content. Please refine your query.");
+      return;
+    }
+
     setIsSearching(true);
     
     try {

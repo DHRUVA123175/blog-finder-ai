@@ -143,6 +143,29 @@ serve(async (req) => {
       });
     }
 
+    // Server-side content moderation
+    const harmfulKeywords = [
+      'porn', 'sex', 'xxx', 'terrorism', 'terrorist', 'violence', 'violent',
+      'hate', 'racist', 'bomb', 'weapon', 'drug', 'illegal', 'explicit',
+      'abuse', 'assault', 'murder', 'kill', 'suicide', 'self-harm'
+    ];
+    
+    const queryLower = query.toLowerCase();
+    const containsHarmful = harmfulKeywords.some((keyword: string) => 
+      queryLower.includes(keyword)
+    );
+
+    if (containsHarmful) {
+      console.log('Blocked harmful search attempt:', query);
+      return new Response(
+        JSON.stringify({ error: 'Search contains inappropriate content' }),
+        { 
+          status: 400, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        }
+      );
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     
