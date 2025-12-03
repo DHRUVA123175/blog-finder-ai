@@ -65,6 +65,20 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                     <span className="hidden sm:inline">{item.label}</span>
                   </Link>
                 ))}
+                {isAdmin && (
+                  <Link
+                    to="/admin"
+                    className={cn(
+                      "flex items-center gap-2 px-4 py-2 rounded-lg transition-smooth",
+                      location.pathname === "/admin"
+                        ? "bg-primary text-primary-foreground shadow-glow"
+                        : "hover:bg-muted text-amber-500"
+                    )}
+                  >
+                    <Shield className="w-4 h-4" />
+                    <span className="hidden sm:inline">Admin</span>
+                  </Link>
+                )}
               </div>
 
               {user ? (
