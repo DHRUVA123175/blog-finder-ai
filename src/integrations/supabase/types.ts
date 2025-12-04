@@ -148,20 +148,21 @@ export type Database = {
       }
     }
     Views: {
-      admin_user_stats: {
-        Row: {
-          email: string | null
-          joined_at: string | null
-          last_search_date: string | null
-          roles: Database["public"]["Enums"]["app_role"][] | null
-          total_bookmarks: number | null
-          total_searches: number | null
-          user_id: string | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
+      get_admin_user_stats: {
+        Args: never
+        Returns: {
+          email: string
+          joined_at: string
+          last_search_date: string
+          roles: string[]
+          total_bookmarks: number
+          total_searches: number
+          user_id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
