@@ -64,9 +64,7 @@ export default function Admin() {
 
   const fetchUserStats = async () => {
     try {
-      const { data, error } = await supabase
-        .from("admin_user_stats")
-        .select("*");
+      const { data, error } = await supabase.rpc("get_admin_user_stats");
 
       if (error) throw error;
 
