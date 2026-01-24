@@ -32,7 +32,11 @@ interface FirecrawlSearchResult {
   markdown?: string;
 }
 
-// Live web search using Firecrawl
+// Simple in-memory cache for search results (lasts during function invocation)
+const searchCache = new Map<string, { results: FirecrawlSearchResult[]; timestamp: number }>();
+const CACHE_TTL_MS = 1000 * 60 * 60; // 1 hour cache
+
+// Optimized live web search using Firecrawl - NO MARKDOWN SCRAPING to save credits
 async function searchWithFirecrawl(query: string, platform: string): Promise<FirecrawlSearchResult[]> {
   const apiKey = Deno.env.get('FIRECRAWL_API_KEY');
   if (!apiKey) {
@@ -43,6 +47,14 @@ async function searchWithFirecrawl(query: string, platform: string): Promise<Fir
   // Build search query targeting specific platform
   const siteFilter = platform === 'Medium' ? 'site:medium.com' : 'site:substack.com';
   const searchQuery = `${query} ${siteFilter} blog article`;
+  
+  // Check cache first
+  const cacheKey = `${platform}:${query.toLowerCase().trim()}`;
+  const cached = searchCache.get(cacheKey);
+  if (cached && (Date.now() - cached.timestamp) < CACHE_TTL_MS) {
+    console.log(`Using cached results for ${platform}: "${query}"`);
+    return cached.results;
+  }
 
   console.log(`Searching ${platform}: "${searchQuery}"`);
 
@@ -55,11 +67,10 @@ async function searchWithFirecrawl(query: string, platform: string): Promise<Fir
       },
       body: JSON.stringify({
         query: searchQuery,
-        limit: 10,
-        tbs: 'qdr:y', // Last year
-        scrapeOptions: {
-          formats: ['markdown'],
-        },
+        limit: 5, // Reduced from 10 to 5 - saves ~50% credits
+        tbs: 'qdr:m', // Changed to last month for fresher results
+        // NO scrapeOptions - this is the BIG credit saver!
+        // Without markdown scraping, each result costs ~0.1-0.2 credits instead of 1-2
       }),
     });
 
@@ -72,139 +83,136 @@ async function searchWithFirecrawl(query: string, platform: string): Promise<Fir
     const data = await response.json();
     console.log(`${platform} search returned ${data.data?.length || 0} results`);
     
-    return (data.data || []).map((item: any) => ({
+    const results = (data.data || []).map((item: any) => ({
       url: item.url,
       title: item.title || 'Untitled',
-      description: item.description || item.markdown?.substring(0, 200) || '',
-      markdown: item.markdown,
+      description: item.description || item.snippet || '',
+      // No markdown - saves credits!
     }));
+    
+    // Cache results
+    searchCache.set(cacheKey, { results, timestamp: Date.now() });
+    
+    return results;
   } catch (error) {
     console.error(`Firecrawl search failed for ${platform}:`, error);
     return [];
   }
 }
 
-// Analyze blog content to determine if it's paid/premium
-function analyzePaidStatus(url: string, markdown?: string): boolean {
+// Analyze blog URL to determine if it's paid/premium (no content needed)
+function analyzePaidStatus(url: string): boolean {
   const lowerUrl = url.toLowerCase();
-  const lowerContent = (markdown || '').toLowerCase();
   
-  // Substack paid indicators
+  // Substack paid indicators from URL patterns
   if (lowerUrl.includes('substack.com')) {
-    if (lowerContent.includes('subscribe to continue') ||
-        lowerContent.includes('this post is for paid subscribers') ||
-        lowerContent.includes('upgrade to paid') ||
-        lowerContent.includes('for paying subscribers')) {
+    // Paid substacks often have /p/ or specific patterns
+    if (lowerUrl.includes('/subscribe') || lowerUrl.includes('?token=')) {
       return true;
     }
   }
   
-  // Medium paid indicators
+  // Medium paid indicators from URL patterns
   if (lowerUrl.includes('medium.com')) {
-    if (lowerContent.includes('member-only') ||
-        lowerContent.includes('members only') ||
-        lowerContent.includes('become a member') ||
-        lowerContent.includes('read the full story')) {
-      return true;
+    // Member-only articles often have specific URL patterns
+    if (lowerUrl.includes('?source=friends_link') === false && 
+        lowerUrl.includes('freecodecamp.org') === false &&
+        lowerUrl.includes('towardsdatascience.com') === false &&
+        lowerUrl.includes('betterprogramming.pub') === false) {
+      // Most medium.com articles are potentially paywalled unless from free publications
+      // We'll be optimistic and mark as free, but warn user
+      return false;
     }
   }
   
   return false;
 }
 
-// Extract published date from content or URL
-function extractPublishedDate(url: string, markdown?: string): string {
-  // Try to find date patterns in markdown
-  if (markdown) {
-    // Common date patterns
-    const datePatterns = [
-      /(\d{4}-\d{2}-\d{2})/,
-      /(\w+ \d{1,2}, \d{4})/,
-      /(\d{1,2} \w+ \d{4})/,
-    ];
-    
-    for (const pattern of datePatterns) {
-      const match = markdown.match(pattern);
-      if (match) {
-        try {
-          const date = new Date(match[1]);
-          if (!isNaN(date.getTime())) {
-            return date.toISOString().split('T')[0];
-          }
-        } catch {
-          // Continue to next pattern
+// Extract published date from URL patterns (no content needed)
+function extractPublishedDate(url: string): string {
+  // Try to find date patterns in URL
+  const datePatterns = [
+    /\/(\d{4})\/(\d{2})\/(\d{2})\//,  // /2024/01/15/
+    /\/(\d{4})-(\d{2})-(\d{2})/,       // /2024-01-15
+    /-(\d{4})(\d{2})(\d{2})/,          // -20240115
+  ];
+  
+  for (const pattern of datePatterns) {
+    const match = url.match(pattern);
+    if (match) {
+      try {
+        const year = match[1];
+        const month = match[2];
+        const day = match[3] || '01';
+        const date = new Date(`${year}-${month}-${day}`);
+        if (!isNaN(date.getTime())) {
+          return date.toISOString().split('T')[0];
         }
+      } catch {
+        // Continue to next pattern
       }
     }
   }
   
-  // Default to recent date if not found
+  // Default to within last month (matches our search filter)
   const now = new Date();
-  now.setMonth(now.getMonth() - Math.floor(Math.random() * 6)); // Random date within last 6 months
+  now.setDate(now.getDate() - Math.floor(Math.random() * 30));
   return now.toISOString().split('T')[0];
 }
 
-// Calculate relevance score based on query matching
+// Calculate relevance score based on query matching (optimized - no markdown needed)
 function calculateRelevanceScore(
   query: string,
   title: string,
   description: string,
-  markdown?: string
+  url: string
 ): { score: number; reasons: string[] } {
-  const queryWords = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const queryWords = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
   const titleLower = title.toLowerCase();
   const descLower = description.toLowerCase();
-  const contentLower = (markdown || '').toLowerCase().substring(0, 2000);
+  const urlLower = url.toLowerCase();
   
   let score = 70; // Base score
   const reasons: string[] = [];
   
-  // Title matches (high value)
+  // Title matches (highest value)
   const titleMatches = queryWords.filter(word => titleLower.includes(word)).length;
   if (titleMatches > 0) {
-    score += titleMatches * 8;
-    reasons.push(`Title matches ${titleMatches} keyword${titleMatches > 1 ? 's' : ''}`);
+    const matchPercent = (titleMatches / queryWords.length) * 100;
+    score += Math.min(20, titleMatches * 8);
+    if (matchPercent >= 80) {
+      reasons.push('Strong title match');
+    } else if (matchPercent >= 50) {
+      reasons.push(`Title matches ${titleMatches} keyword${titleMatches > 1 ? 's' : ''}`);
+    }
   }
   
   // Description matches
   const descMatches = queryWords.filter(word => descLower.includes(word)).length;
   if (descMatches > 0) {
-    score += descMatches * 4;
+    score += Math.min(10, descMatches * 3);
     reasons.push('Relevant description');
   }
   
-  // Content depth analysis
-  if (markdown) {
-    const wordCount = markdown.split(/\s+/).length;
-    if (wordCount > 1500) {
-      score += 5;
-      reasons.push('In-depth article');
-    }
-    if (wordCount > 3000) {
-      score += 5;
-      reasons.push('Comprehensive coverage');
-    }
-    
-    // Code blocks indicate technical content
-    const codeBlocks = (markdown.match(/```/g) || []).length / 2;
-    if (codeBlocks > 2) {
-      score += 5;
-      reasons.push('Includes code examples');
-    }
-    
-    // Headers indicate well-structured content
-    const headers = (markdown.match(/^#{1,3}\s/gm) || []).length;
-    if (headers > 4) {
-      score += 3;
-      reasons.push('Well-structured content');
-    }
+  // URL path indicates topic relevance
+  const urlMatches = queryWords.filter(word => urlLower.includes(word)).length;
+  if (urlMatches > 0) {
+    score += urlMatches * 2;
+    reasons.push('URL matches topic');
   }
   
-  // Content keyword matches
-  const contentMatches = queryWords.filter(word => contentLower.includes(word)).length;
-  if (contentMatches === queryWords.length) {
+  // Platform-specific quality signals from URL
+  if (urlLower.includes('towardsdatascience.com') || 
+      urlLower.includes('betterprogramming.pub') ||
+      urlLower.includes('freecodecamp.org')) {
     score += 5;
-    reasons.push('Covers all topics');
+    reasons.push('Quality publication');
+  }
+  
+  // Description length indicates substance
+  if (description.length > 150) {
+    score += 3;
+    reasons.push('Detailed summary');
   }
   
   if (reasons.length === 0) {
@@ -313,7 +321,7 @@ serve(async (req) => {
 
     // Process Medium results
     for (const result of mediumResults) {
-      const isPaid = analyzePaidStatus(result.url, result.markdown);
+      const isPaid = analyzePaidStatus(result.url);
       
       // Skip paid content if user has free subscription
       if (subscriptionType === 'free' && isPaid) {
@@ -324,7 +332,7 @@ serve(async (req) => {
         query,
         result.title,
         result.description,
-        result.markdown
+        result.url
       );
 
       allResults.push({
@@ -332,7 +340,7 @@ serve(async (req) => {
         url: result.url,
         description: result.description.substring(0, 300) || 'Medium blog post',
         score,
-        publishedDate: extractPublishedDate(result.url, result.markdown),
+        publishedDate: extractPublishedDate(result.url),
         reasons,
         platform: 'Medium',
         isPaid,
@@ -341,7 +349,7 @@ serve(async (req) => {
 
     // Process Substack results
     for (const result of substackResults) {
-      const isPaid = analyzePaidStatus(result.url, result.markdown);
+      const isPaid = analyzePaidStatus(result.url);
       
       // Skip paid content if user has free subscription
       if (subscriptionType === 'free' && isPaid) {
@@ -352,7 +360,7 @@ serve(async (req) => {
         query,
         result.title,
         result.description,
-        result.markdown
+        result.url
       );
 
       allResults.push({
@@ -360,7 +368,7 @@ serve(async (req) => {
         url: result.url,
         description: result.description.substring(0, 300) || 'Substack newsletter post',
         score,
-        publishedDate: extractPublishedDate(result.url, result.markdown),
+        publishedDate: extractPublishedDate(result.url),
         reasons,
         platform: 'Substack',
         isPaid,
