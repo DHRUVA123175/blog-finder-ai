@@ -45,7 +45,7 @@ Format your response as JSON with these exact keys: summary, topics (array), sen
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-3-flash-preview",
         messages: [
           {
             role: "system",
