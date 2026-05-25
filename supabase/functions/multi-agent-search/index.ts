@@ -222,17 +222,75 @@ function calculateRelevanceScore(
   return { score: Math.min(98, score), reasons };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { searchId, query, subscriptionType = "free" } = await req.json();
-    
-    if (!searchId || !query) {
-      return new Response(JSON.stringify({ error: "Missing searchId or query" }), {
+    // --- Authentication ---
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    if (claimsError || !claimsData?.claims) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const userId = claimsData.claims.sub;
+
+    // --- Input validation ---
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return new Response(JSON.stringify({ error: "Invalid request body" }), {
         status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const searchId = typeof body.searchId === "string" ? body.searchId : "";
+    const query = typeof body.query === "string" ? body.query.trim() : "";
+    const subscriptionType = body.subscriptionType === "paid" ? "paid" : "free";
+
+    if (!UUID_RE.test(searchId)) {
+      return new Response(JSON.stringify({ error: "Invalid searchId" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!query || query.length > 500) {
+      return new Response(JSON.stringify({ error: "Query must be 1-500 characters" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // --- Ownership verification ---
+    const { data: searchRecord, error: verifyError } = await supabase
+      .from("search_history")
+      .select("user_id")
+      .eq("id", searchId)
+      .maybeSingle();
+
+    if (verifyError || !searchRecord || searchRecord.user_id !== userId) {
+      return new Response(JSON.stringify({ error: "Search not found or unauthorized" }), {
+        status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -243,26 +301,15 @@ serve(async (req) => {
       'hate', 'racist', 'bomb', 'weapon', 'drug', 'illegal', 'explicit',
       'abuse', 'assault', 'murder', 'kill', 'suicide', 'self-harm'
     ];
-    
-    const queryLower = query.toLowerCase();
-    const containsHarmful = harmfulKeywords.some((keyword: string) => 
-      queryLower.includes(keyword)
-    );
 
-    if (containsHarmful) {
-      console.log('Blocked harmful search attempt:', query);
+    const queryLower = query.toLowerCase();
+    if (harmfulKeywords.some((k) => queryLower.includes(k))) {
+      console.log('Blocked harmful search attempt');
       return new Response(
         JSON.stringify({ error: 'Search contains inappropriate content' }),
-        { 
-          status: 400, 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
-        }
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
     
     const agentSteps: AgentStep[] = [];
     
